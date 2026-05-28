@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Emotion Detection</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #0b2c82;
+            text-align: center;
+            color: white;
+        }
+
+        .container {
+            background: white;
+            width: 700px;
+            margin: auto;
+            padding: 20px;
+            border-radius: 20px;
+            color: black;
+        }
+
+        button {
+            background: #4a67ff;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            margin: 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 18px;
+        }
+
+        video, canvas {
+            width: 400px;
+            border-radius: 15px;
+        }
+
+        #result {
+            font-size: 24px;
+            color: red;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Emotion Detection System</h1>
+
+    <div class="container">
+
+        <input type="file" id="imageInput">
+        <br><br>
+
+        <button onclick="predictEmotion()">
+            Detect Emotion
+        </button>
+
+        <hr>
+
+        <video id="video" autoplay></video>
+        <canvas id="canvas"></canvas>
+
+        <br>
+
+        <button onclick="startWebcam()">
+            Start Webcam
+        </button>
+
+        <button onclick="captureImage()">
+            Capture
+        </button>
+
+        <button onclick="stopWebcam()">
+            Stop Webcam
+        </button>
+
+        <h2 id="result"></h2>
+
+        <img id="preview"
+        width="300"
+        style="display:none;
+        border-radius:15px;
+        margin-top:20px;">
+
+    </div>
+
+<script>
+
+let stream;
+
+async function startWebcam() {
+
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: true
+        });
+
+        document.getElementById("video").srcObject = stream;
+
+    } catch (error) {
+        alert("Webcam access denied");
+        console.log(error);
+    }
+}
+
+function stopWebcam() {
+
+    if(stream){
+        stream.getTracks().forEach(track => track.stop());
+        document.getElementById("video").srcObject = null;
+    }
+}
+
+async function captureImage() {
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+
+    const context = canvas.getContext("2d");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    context.drawImage(video, 0, 0);
+
+    canvas.toBlob(async (blob) => {
+
+        const formData = new FormData();
+        formData.append("image", blob, "capture.jpg");
+
+        const response = await fetch(
+            "http://127.0.0.1:5000/predict",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (data.emotion) {
+            document.getElementById("result").innerHTML =
+            "Detected Emotion: " + data.emotion;
+        } else {
+            document.getElementById("result").innerHTML =
+            "Error: " + JSON.stringify(data);
+        }
+
+    });
+
+}
+document
+.getElementById("imageInput")
+.addEventListener(
+"change",
+function(event){
+
+    const file =
+    event.target.files[0];
+
+    if(file){
+
+        const preview =
+        document.getElementById(
+            "preview"
+        );
+
+        preview.src =
+        URL.createObjectURL(file);
+
+        preview.style.display =
+        "block";
+    }
+});
+
+async function predictEmotion() {
+
+    const fileInput =
+    document.getElementById("imageInput");
+
+    const file = fileInput.files[0];
+
+    if(!file){
+        alert("Please select image");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("image", file);
+
+    const response = await fetch(
+        "http://127.0.0.1:5000/predict",
+        {
+            method: "POST",
+            body: formData
+        }
+    );
+
+    const data = await response.json();
+
+    if (data.emotion) {
+        document.getElementById("result").innerHTML =
+        "Detected Emotion: " + data.emotion;
+    } else {
+        document.getElementById("result").innerHTML =
+        "Error: " + JSON.stringify(data);
+    }
+}
+
+</script>
+
+</body>
+</html>
